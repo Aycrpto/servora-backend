@@ -7,7 +7,10 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "migrate": "node scripts/migrate.js"
+    "migrate": "node scripts/migrate.js",
+    "test": "node tests/run-all.mjs",
+    "test:ui": "node tests/run-all.mjs --ui",
+    "icons": "node scripts/render-icons.mjs"
   },
   "engines": {
     "node": ">=18"
