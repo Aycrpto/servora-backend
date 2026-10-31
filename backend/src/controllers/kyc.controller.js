@@ -9,12 +9,30 @@
  *   GET  /api/admin/kyc/:id        one pro's full verification record
  *   GET  /api/admin/kyc/:id/image/:kind   idDocument | selfie → 60-second signed link
  *   POST /api/admin/kyc/:id/decision      { decision: 'approve'|'reject', reason? }
+ *   POST /api/admin/kyc/:id/hold          { hold: true|false, reason }  legal hold on image deletion
  */
 import { withTransaction } from '../db/pool.js';
 import { kycImageLink, kycStorageReady, KYC_KINDS, KYC_LINK_SECONDS } from '../store/kycStore.js';
 import { listProsForKyc, getProWithKyc, updatePro, recordKycDecision } from '../store/professionals.js';
 import { isUuid } from '../store/util.js';
 import { isAdmin } from '../middleware/adminAuth.js';
+import { setKycHold } from '../store/kycRetention.js';
+import { KYC_IMAGE_RETENTION_DAYS } from '../services/kycRetention.js';
+import { notifyDecision } from '../services/kycNotify.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** When this pro's ID images go (or went), and why they might not. */
+const retentionOf = (p) => {
+  const from = p.kycDecidedAt || p.createdAt;
+  return {
+    days: KYC_IMAGE_RETENTION_DAYS,
+    decidedAt: p.kycDecidedAt ?? null,
+    clockFrom: p.kycDecidedAt ? 'decision' : 'submission',
+    deleteAfter: from ? new Date(new Date(from).getTime() + KYC_IMAGE_RETENTION_DAYS * DAY_MS).toISOString() : null,
+    deletedAt: p.kycImagesDeletedAt ?? null,
+    hold: p.kycHold ?? null,
+  };
+};
 
 // The router already enforces requireAdmin; this second check is defence in
 // depth so a handler re-mounted elsewhere can never serve KYC data unguarded.
@@ -55,6 +73,8 @@ const reviewPro = (p) => ({
     decisionReason: p.idVerification.decisionReason ?? null,
   } : null,
   hasImages: { idDocument: Boolean(p.kycMedia?.idDocument), selfie: Boolean(p.kycMedia?.selfie) },
+  contactVerified: p.otpVerified === true,
+  retention: retentionOf(p),
 });
 
 /** GET /api/admin/kyc?status=pending_review|verified|rejected|all */
@@ -125,6 +145,7 @@ export async function decideKyc(req, res) {
     await updatePro(p.id, {
       status: approved ? 'verified' : 'rejected',
       idVerified: approved,
+      kycDecidedAt: new Date().toISOString(),   // the 90-day image retention clock starts now
       // Badge is granted only alongside idVerified — never left dangling.
       badges: approved
         ? Array.from(new Set([...(p.badges || []), 'v']))
@@ -144,12 +165,34 @@ export async function decideKyc(req, res) {
   });
   if (result.error) return res.status(result.code).json({ ok: false, error: result.error });
 
+  const decided = await getProWithKyc(result.id);
+  // Tell the applicant (by email, if they gave one) — after replying, never blocking.
+  setImmediate(() => notifyDecision(decided, { approved: decision === 'approve', reason: reason ? String(reason).slice(0, 500) : null }));
   res.json({
     ok: true,
     decision,
-    pro: reviewPro(await getProWithKyc(result.id)),
+    applicantEmailed: Boolean(decided.email),
+    pro: reviewPro(decided),
     message: decision === 'approve'
-      ? 'Professional approved — ID Verified badge granted and profile is now live.'
+      ? (decided.otpVerified
+        ? 'Professional approved — ID Verified badge granted and profile is now live.'
+        : 'Professional approved — badge granted; the profile goes live once they confirm their phone/email.')
       : 'Professional rejected — profile stays hidden and no badge is shown.',
   });
+}
+
+/**
+ * POST /api/admin/kyc/:id/hold   { hold: true|false, reason }
+ * Legal hold: while set, this pro's ID images are never deleted by the 90-day
+ * rule (an open dispute or fraud report needs them). Setting one needs a reason.
+ */
+export async function holdKyc(req, res) {
+  if (!adminOk(req)) return res.status(401).json({ ok: false, error: 'Unauthorized.' });
+  const { hold, reason } = req.body || {};
+  if (typeof hold !== 'boolean') return res.status(400).json({ ok: false, error: 'hold must be true or false.' });
+  const why = String(reason ?? '').trim().slice(0, 500);
+  if (hold && !why) return res.status(400).json({ ok: false, error: 'Say why the images must be kept (e.g. the dispute or report).' });
+  const result = await withTransaction((c) => setKycHold(c, req.params.id, { hold, reason: why }));
+  if (result.error) return res.status(result.code).json({ ok: false, error: result.error });
+  res.json({ ok: true, pro: reviewPro(await getProWithKyc(req.params.id)) });
 }

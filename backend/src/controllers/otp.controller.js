@@ -14,6 +14,7 @@ import { requestOtp, verifyOtp, checkSendAllowance, maskDestination,
          MAX_SENDS_PER_HOUR } from '../services/otp.js';
 import { getOtpRequest } from '../store/otpRequests.js';
 import { updatePro } from '../store/professionals.js';
+import { notifyReviewQueue } from '../services/kycNotify.js';
 
 /** GET /api/otp/:id — lets the UI show masked destination + cooldown state. */
 export async function getOtpStatus(req, res) {
@@ -77,6 +78,8 @@ export async function verifyOtpCode(req, res) {
 
   // Live only when BOTH checks pass: contact verified here, ID verified by KYC.
   const live = updated.status === 'verified';
+  // Now a real applicant: tell support someone is waiting (once; after the reply).
+  if (updated.status === 'pending_review') setImmediate(() => notifyReviewQueue(updated.id));
   res.json({
     ok: true,
     verified: true,

@@ -97,7 +97,7 @@ input:focus,select:focus{border-color:var(--green)}
     <header>
       <div>
         <h1>ID Verification Review</h1>
-        <p class="sub">Professionals whose automated ID + selfie check needs a human decision.</p>
+        <p class="sub">Professionals waiting for an ID check, oldest first.</p>
       </div>
       <button class="btn btn-ghost" id="lock">Lock</button>
     </header>
@@ -223,6 +223,17 @@ function card(p) {
   const autoRow = v.autoOutcome && v.autoOutcome !== v.outcome
     ? `<div class="row"><span class="k">Original verdict</span><span>${esc(v.autoOutcome)} (overridden)</span></div>` : '';
   const canDecide = p.status !== 'verified';
+  const day = d => d ? new Date(d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+  /* ID images are deleted a fixed number of days after the decision. */
+  const rt = p.retention || {};
+  const retentionRow = `<div class="row"><span class="k">ID images</span><span>${
+    rt.deletedAt ? `Deleted ${esc(day(rt.deletedAt))} (${esc(rt.days)}-day rule)`
+    : rt.hold ? `Kept: legal hold since ${esc(day(rt.hold.setAt))} (${esc(rt.hold.reason)})`
+    : `Deleted automatically after ${esc(day(rt.deleteAfter))} (${esc(rt.days)} days after ${rt.clockFrom === 'decision' ? 'the decision' : 'submission, if not decided by then'})`}</span></div>`;
+  const holdControls = rt.deletedAt ? '' : rt.hold
+    ? `<div class="actions"><button class="btn btn-ghost" data-hold="off">Release legal hold</button></div>`
+    : `<div class="actions"><input type="text" data-hold-reason placeholder="Dispute or report reference (required to keep images)">
+         <button class="btn btn-ghost" data-hold="on">Keep images (legal hold)</button></div>`;
 
   /* Full provider payload — the audit record if a pro disputes a rejection. */
   const raw = v.raw ? `<details class="raw">
@@ -246,7 +257,7 @@ function card(p) {
       <div class="who">
         <b>${esc(p.name)}</b>
         <div class="meta">${esc(p.category || '')} · ${esc([p.lga, p.state].filter(Boolean).join(', '))}</div>
-        <div class="meta">${esc(p.phone || 'no phone')}${p.email ? ' · ' + esc(p.email) : ''}</div>
+        <div class="meta">${esc(p.phone || 'no phone')}${p.email ? ' · ' + esc(p.email) : ''} · ${p.contactVerified ? 'contact confirmed' : '<b>contact not confirmed yet</b>'}</div>
       </div>
       ${pillFor(p)}
     </div>
@@ -258,6 +269,7 @@ function card(p) {
       ${flags.length ? `<div class="row"><span class="k">Image issues</span><span>${esc(flags.join(', '))}</span></div>` : ''}
       ${autoRow}
       ${decided}
+      ${retentionRow}
       ${reasons}
     </div>
     ${raw}
@@ -265,8 +277,9 @@ function card(p) {
       <div class="imgbox"><h4>ID document</h4><div data-img="idDocument"><div class="none">Loading…</div></div></div>
       <div class="imgbox"><h4>Selfie</h4><div data-img="selfie"><div class="none">Loading…</div></div></div>
     </div>
+    ${holdControls}
     ${canDecide ? `<div class="actions">
-      <input type="text" data-reason placeholder="Reason (optional, saved with the decision)">
+      <input type="text" data-reason placeholder="Reason (optional; on a reject it's emailed to the applicant)">
       <button class="btn btn-approve" data-act="approve">Approve &amp; grant badge</button>
       <button class="btn btn-reject" data-act="reject">Reject</button>
     </div>` : ''}
@@ -292,8 +305,11 @@ async function load() {
   for (const p of data.pros) {
     const el = $('list').querySelector(`[data-pro="${CSS.escape(p.id)}"]`);
     if (!el) continue;
-    loadImage(p.id, 'idDocument', el.querySelector('[data-img="idDocument"]'));
-    loadImage(p.id, 'selfie', el.querySelector('[data-img="selfie"]'));
+    for (const kind of ['idDocument', 'selfie']) {
+      const box = el.querySelector(`[data-img="${kind}"]`);
+      if (p.hasImages?.[kind]) loadImage(p.id, kind, box);
+      else box.innerHTML = `<div class="none">${p.retention?.deletedAt ? 'Deleted under the ' + esc(p.retention.days) + '-day rule' : 'No image on file'}</div>`;
+    }
   }
 }
 
@@ -306,6 +322,23 @@ $('list').addEventListener('click', async e => {
       copyBtn.textContent = 'Copied ✓';
       setTimeout(() => copyBtn.textContent = 'Copy JSON', 1500);
     });
+    return;
+  }
+  const holdBtn = e.target.closest('[data-hold]');
+  if (holdBtn) {
+    const card = holdBtn.closest('[data-pro]'), msg = card.querySelector('[data-msg]');
+    const on = holdBtn.dataset.hold === 'on';
+    const reason = card.querySelector('[data-hold-reason]')?.value.trim();
+    if (on && !reason) { msg.className = 'msg err'; msg.textContent = 'Enter the dispute or report reference first.'; return; }
+    holdBtn.disabled = true;
+    try {
+      await apiJson(`/kyc/${encodeURIComponent(card.dataset.pro)}/hold`, { method: 'POST', body: JSON.stringify({ hold: on, reason }) });
+      msg.className = 'msg ok'; msg.textContent = on ? 'Legal hold set: these images will not be deleted until it is released.' : 'Legal hold released: the normal deletion date applies again.';
+      setTimeout(load, 700);
+    } catch (err) {
+      if (err.kind === 'auth') return relock('Your admin key was rejected — sign in again.');
+      msg.className = 'msg err'; msg.textContent = err.message; holdBtn.disabled = false;
+    }
     return;
   }
   const btn = e.target.closest('[data-act]');
@@ -325,8 +358,9 @@ $('list').addEventListener('click', async e => {
     const data = await apiJson(`/kyc/${encodeURIComponent(id)}/decision`, {
       method: 'POST', body: JSON.stringify({ decision: act, reason }),
     });
-    msg.className = 'msg ok'; msg.textContent = data.message;
-    setTimeout(load, 700);
+    msg.className = 'msg ok';
+    msg.textContent = data.message + (data.applicantEmailed ? ' The applicant has been emailed.' : ' They gave no email address, so they have not been told yet.');
+    setTimeout(load, 1400);
   } catch (err) {
     // Session died mid-review: re-lock rather than silently failing forever.
     if (err.kind === 'auth') return relock('Your admin key was rejected — sign in again, your decision was not saved.');

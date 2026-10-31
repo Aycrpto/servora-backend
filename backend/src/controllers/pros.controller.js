@@ -28,7 +28,8 @@ const TIER_RANK = { elite: 0, pro: 1, starter: 2 };
  * the KYC images, or the raw verification payload. `idVerified` is a plain
  * boolean the UI uses to decide whether the "✓ ID Verified" badge is shown.
  */
-const publicPro = ({ password, phone, email, idDocument, payout, kycMedia, idVerification, ...rest }) => ({
+const publicPro = ({ password, phone, email, idDocument, payout, kycMedia, idVerification,
+  kycDecidedAt, kycImagesDeletedAt, kycHold, ...rest }) => ({
   ...rest,
   idVerified: rest.idVerified === true,
 });
@@ -509,6 +510,8 @@ export async function registerPro(req, res) {
     skills: null,
     // Only a real pass makes a pro live/bookable; everything else waits for a human.
     status: passed ? 'verified' : 'pending_review',
+    // An automated pass is a decision: it starts the 90-day image retention clock.
+    kycDecidedAt: passed ? new Date().toISOString() : null,
     idVerified: passed,
     // Contact verification (OTP). The account is NOT active until the code
     // sent to their phone/email is entered — this is a separate gate from KYC.

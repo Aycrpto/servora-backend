@@ -17,6 +17,8 @@ const ready = new Promise((resolve) => { markReady = resolve; });
 
 /** 'not_configured' | 'starting' | 'error' (retrying) | 'ready' */
 export const dbStatus = () => state;
+/** Resolves once migrations have run and the database is ready. */
+export const whenDbReady = () => ready;
 
 /** Apply migrations, retrying until the database answers. Never throws. */
 export async function startDatabase() {

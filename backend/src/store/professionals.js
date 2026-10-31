@@ -42,6 +42,10 @@ export function toPro(r) {
       ? { type: r.id_document_type, fileName: r.id_document_file_name, sizeKB: r.id_document_size_kb } : null,
     kycMedia: (r.kyc_id_image_key || r.kyc_selfie_key)
       ? { idDocument: r.kyc_id_image_key, selfie: r.kyc_selfie_key } : null,
+    // KYC retention (admin-only; publicPro strips all of these)
+    kycDecidedAt: iso(r.kyc_decided_at),
+    kycImagesDeletedAt: iso(r.kyc_images_deleted_at),
+    kycHold: r.kyc_hold ? { reason: r.kyc_hold_reason, setAt: iso(r.kyc_hold_set_at) } : null,
     portfolio: r.portfolio,
     availableNow: r.available_now,
     availabilityUpdatedAt: iso(r.availability_updated_at),
@@ -94,7 +98,7 @@ const SIMPLE = {
   badges: 'badges', tier: 'tier', password: 'password_hash', bio: 'bio', skills: 'skills',
   status: 'status', idVerified: 'id_verified', otpVerified: 'otp_verified',
   otpVerifiedAt: 'otp_verified_at', portfolio: 'portfolio', availableNow: 'available_now',
-  availabilityUpdatedAt: 'availability_updated_at',
+  availabilityUpdatedAt: 'availability_updated_at', kycDecidedAt: 'kyc_decided_at',
 };
 
 /** camelCase patch (incl. nested location/payout/contactVerification) → [column, value] pairs. */
@@ -191,9 +195,9 @@ export async function insertPro(client, p) {
        price_label, response_mins, avatar_color, badges, tier, password_hash, bio, review, skills,
        status, id_verified, otp_verified, otp_verified_at, id_document_type, id_document_file_name,
        id_document_size_kb, kyc_id_image_key, kyc_selfie_key, portfolio, available_now,
-       availability_updated_at, lat, lng, location_source, created_at)
+       availability_updated_at, lat, lng, location_source, created_at, kyc_decided_at)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,
-             $25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37)`,
+             $25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37,$38)`,
     [p.id, p.name, p.phone, p.email, p.category, p.state, p.lga, p.area, p.city, p.rating,
      p.jobsDone ?? 0, p.priceFrom, p.priceLabel, p.responseMins, p.avatarColor, p.badges || [],
      p.tier, p.password, p.bio, p.review == null ? null : JSON.stringify(p.review), p.skills,
@@ -201,7 +205,7 @@ export async function insertPro(client, p) {
      p.idDocument?.type ?? null, p.idDocument?.fileName ?? null, p.idDocument?.sizeKB ?? null,
      p.kycMedia?.idDocument ?? null, p.kycMedia?.selfie ?? null, p.portfolio || [],
      p.availableNow === true, p.availabilityUpdatedAt, p.location?.lat ?? null,
-     p.location?.lng ?? null, p.location?.source ?? null, p.createdAt]);
+     p.location?.lng ?? null, p.location?.source ?? null, p.createdAt, p.kycDecidedAt ?? null]);
 }
 
 /** Apply a camelCase patch; returns the updated pro, or null if not found. */
@@ -269,7 +273,11 @@ export async function listProsForKyc(status) {
   const { rows } = await db().query(
     `SELECT p.*, ${KC_COLS} FROM professionals p ${LATEST_CHECK}
       WHERE ($1::text = 'all' AND kc.id IS NOT NULL) OR ($1::text <> 'all' AND p.status = $1::text)
-      ORDER BY p.created_at DESC`, [status]);
+      -- The review queue is first come, first served, with applicants who have
+      -- confirmed their phone/email ahead of those who haven't yet.
+      ORDER BY CASE WHEN $1::text = 'pending_review' THEN NOT p.otp_verified END,
+               CASE WHEN $1::text = 'pending_review' THEN p.created_at END ASC,
+               p.created_at DESC`, [status]);
   return rows.map(withCheck);
 }
 

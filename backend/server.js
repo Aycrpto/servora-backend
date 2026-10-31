@@ -37,7 +37,8 @@ import kycRouter from './src/routes/kyc.routes.js';
 import otpRouter from './src/routes/otp.routes.js';
 import { paystackWebhook } from './src/controllers/payments.controller.js';
 import { closePool } from './src/db/pool.js';
-import { startDatabase, dbStatus, requireDb } from './src/db/lifecycle.js';
+import { startDatabase, dbStatus, requireDb, whenDbReady } from './src/db/lifecycle.js';
+import { startKycRetention } from './src/services/kycRetention.js';
 import { errorHandler } from './src/middleware/errors.js';
 import { r2Configured } from './src/services/r2.js';
 
@@ -105,6 +106,7 @@ app.use(errorHandler);
 
 const server = app.listen(PORT, () => console.log(`Servora API + frontend on http://localhost:${PORT}`));
 startDatabase();   // migrations under a lock, retried until Neon answers; never throws
+startKycRetention(whenDbReady());   // deletes ID images 90 days after the KYC decision
 
 // A stray rejection must never take the whole site down.
 process.on('unhandledRejection', (err) => console.error('[process] unhandled rejection:', err));

@@ -49,8 +49,11 @@ export async function verifyPhotoIdWithSelfie({ selfieImage, photoIdImage, first
     endpoint, environment: DOJAH_ENV, thresholdUsed: DOJAH_MATCH_THRESHOLD, httpStatus: null,
   };
 
+  // Manual-first: until Dojah is live, every ID is checked by a person. Recorded
+  // as such, not as a failed automated check.
   if (!DOJAH_CONFIGURED) {
-    return { ...base, outcome: 'inconclusive', reasons: ['Dojah is not configured on the server.'], error: 'DOJAH_NOT_CONFIGURED' };
+    return { ...base, provider: 'manual', endpoint: null, environment: null, thresholdUsed: null,
+      outcome: 'inconclusive', reasons: ['Manual review: no automated ID check is in use.'], error: 'NO_AUTOMATED_CHECK' };
   }
   const selfie_image = toRawBase64(selfieImage);
   const photoid_image = toRawBase64(photoIdImage);

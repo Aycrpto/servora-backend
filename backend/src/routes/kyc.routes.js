@@ -1,5 +1,5 @@
 import { Router } from '../middleware/asyncRouter.js';
-import { listKycQueue, getKycPro, getKycImage, decideKyc } from '../controllers/kyc.controller.js';
+import { listKycQueue, getKycPro, getKycImage, decideKyc, holdKyc } from '../controllers/kyc.controller.js';
 import { requireAdmin } from '../middleware/adminAuth.js';
 import { rateLimit } from '../middleware/rateLimit.js';
 
@@ -19,5 +19,6 @@ router.get('/kyc', listKycQueue);                       // GET  /api/admin/kyc?s
 router.get('/kyc/:id', getKycPro);                      // GET  /api/admin/kyc/:id
 router.get('/kyc/:id/image/:kind', getKycImage);        // GET  .../image/idDocument|selfie
 router.post('/kyc/:id/decision', decideKyc);            // POST .../decision
+router.post('/kyc/:id/hold', holdKyc);                  // POST .../hold (legal hold)
 
 export default router;
