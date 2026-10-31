@@ -6,14 +6,22 @@
 <title>Servora — ID-checked professionals in Nigeria</title>
 <meta name="description" content="A new Nigerian marketplace for ID-checked electricians, plumbers, cleaners, AC technicians, mechanics, tutors, makeup artists and photographers. Free for customers, with itemised quotes and payment held in escrow until the job is done.">
 <meta name="theme-color" content="#07341f">
+<!-- Installable app (PWA): manifest + iOS equivalents (iOS ignores most of the manifest) -->
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Servora">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230E7A4A'/%3E%3Cpath d='M10 20c1.5 2 4 3 6.5 2.5 2.2-.4 3.5-2 3-3.8-.5-1.9-2.8-2.2-5-2.7-2.2-.5-4.2-1.2-4.5-3.2-.3-2 1.5-3.6 4-3.8 2.3-.2 4.3.7 5.5 2.3' stroke='%23F2B84B' stroke-width='2.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
 <script>
 /* Set theme before paint to avoid flash */
 (function(){var t=localStorage.getItem('servora-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.setAttribute('data-theme',t)})();
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,500;1,9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,500;1,9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* ============ TOKENS ============ */
 :root{
@@ -127,6 +135,28 @@ section{position:relative}
 .mobile-menu.open{display:flex}
 .mobile-menu a{font-size:var(--fs-xl);font-weight:600;padding:var(--s4) var(--s2);border-bottom:1px solid var(--line2)}
 .mobile-menu .btn{margin-top:var(--s4);min-height:54px;font-size:var(--fs-base)}
+
+/* ============ INSTALLABLE APP: install banner + offline screen ============ */
+.install{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translate(-50%,calc(100% + 40px));width:min(440px,calc(100% - 32px));z-index:90;
+  background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-2);padding:var(--s4);display:flex;gap:var(--s3);align-items:flex-start;
+  transition:transform .4s var(--ease);visibility:hidden}
+.install.show{transform:translate(-50%,0);visibility:visible}
+.install .mark{width:44px;height:44px;border-radius:12px;background:#0e7a4a;display:grid;place-items:center;flex:none}
+.install h3{font-size:var(--fs-base);font-weight:700;margin-bottom:2px;padding-right:28px}
+.install p{font-size:var(--fs-sm);color:var(--muted);line-height:1.5}
+.install .ios-share{display:inline-block;vertical-align:-3px;color:var(--green)}
+.install .row{display:flex;gap:var(--s2);margin-top:var(--s3)}
+.install .btn{min-height:44px;padding:0 var(--s5);font-size:var(--fs-md)}
+.install .x{position:absolute;top:6px;right:6px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--faint)}
+.install .x:hover{background:var(--soft);color:var(--ink)}
+.offline-screen{position:fixed;inset:0;z-index:200;background:var(--paper);display:none;place-items:center;padding:24px 16px calc(24px + env(safe-area-inset-bottom));text-align:center}
+.offline-screen.show{display:grid}
+.offline-screen .box{max-width:420px;width:100%}
+.offline-screen .offline-logo{justify-content:center;margin-bottom:var(--s8)}
+.offline-screen .ico{width:64px;height:64px;border-radius:50%;background:var(--card);border:1px solid var(--line);display:grid;place-items:center;margin:0 auto var(--s5);color:var(--muted)}
+.offline-screen h2{font-family:var(--serif);font-weight:600;font-size:var(--fs-3xl);margin-bottom:var(--s3)}
+.offline-screen p{color:var(--muted);margin-bottom:var(--s7);line-height:1.6}
+.offline-screen .btn{width:100%;max-width:280px}
 
 /* ============ HERO ============ */
 .hero{background:radial-gradient(1200px 700px at 75% -10%,rgba(25,176,107,.28),transparent 55%),radial-gradient(900px 500px at -5% 110%,rgba(233,161,59,.18),transparent 55%),linear-gradient(168deg,#071f15 0%,#06301d 55%,#083b24 100%);color:#f4f8f5;overflow:hidden}
@@ -2150,6 +2180,34 @@ footer{background:var(--green-ink);color:#a9c6b4;margin-top:var(--s24);padding:v
       <div class="lead-count" id="leadCount" aria-live="polite"></div>
     </div>
     <div class="leads-list" id="leadsList"></div>
+  </div>
+</div>
+
+<!-- ============ INSTALL BANNER (shown once, never on the first visit) ============ -->
+<div class="install" id="installBanner" role="dialog" aria-labelledby="installTitle" aria-hidden="true">
+  <span class="mark" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 32 32" fill="none"><path d="M10 20c1.5 2 4 3 6.5 2.5 2.2-.4 3.5-2 3-3.8-.5-1.9-2.8-2.2-5-2.7-2.2-.5-4.2-1.2-4.5-3.2-.3-2 1.5-3.6 4-3.8 2.3-.2 4.3.7 5.5 2.3" stroke="#F2B84B" stroke-width="2.6" stroke-linecap="round"/></svg></span>
+  <div>
+    <h3 id="installTitle">Install the Servora app</h3>
+    <p id="installText">Add Servora to your home screen. It opens like an app, quickly even on a slow connection.</p>
+    <div class="row" id="installActions">
+      <button type="button" class="btn btn-primary" id="installGo">Install</button>
+      <button type="button" class="btn btn-ghost" id="installLater">Not now</button>
+    </div>
+  </div>
+  <button type="button" class="x" id="installClose" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+</div>
+
+<!-- ============ OFFLINE SCREEN (the page is cached; live data needs a connection) ============ -->
+<div class="offline-screen" id="offlineScreen" role="alert" aria-live="assertive">
+  <div class="box">
+    <div class="logo offline-logo" aria-label="Servora">
+      <span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M10 20c1.5 2 4 3 6.5 2.5 2.2-.4 3.5-2 3-3.8-.5-1.9-2.8-2.2-5-2.7-2.2-.5-4.2-1.2-4.5-3.2-.3-2 1.5-3.6 4-3.8 2.3-.2 4.3.7 5.5 2.3" stroke="#F2B84B" stroke-width="2.6" stroke-linecap="round"/></svg></span>
+      <em>Servora<span class="dot">.</span></em>
+    </div>
+    <div class="ico" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.7 5M5 12.6a10 10 0 0 1 5.2-2.6M19 12.6a10 10 0 0 0-2.3-1.6M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/></svg></div>
+    <h2>You&rsquo;re offline</h2>
+    <p>Servora needs a connection to show live professionals and bookings. Check your data or Wi&#8209;Fi, then try again.</p>
+    <button type="button" class="btn btn-primary" id="offlineRetry">Try again</button>
   </div>
 </div>
 
@@ -5321,6 +5379,78 @@ document.addEventListener('click',e=>{
   const profile=e.target.closest('[data-profile]');
   if(profile){openProfile(profile.dataset.profile);return}
 });
+
+/* ============ INSTALLABLE APP (PWA) ============
+   The service worker (/sw.js) caches the page so it opens instantly; it
+   never touches /api/*, so listings and bookings are always live. */
+if('serviceWorker' in navigator){
+  addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+}
+
+/* Offline screen. The page can open from the cache, but nothing on it means
+   anything without live data, so say so plainly instead of showing an empty
+   marketplace. A slow connection is not "offline": only a request that fails
+   outright (or the browser reporting no network) counts. */
+(function initOfflineScreen(){
+  const scr=document.getElementById('offlineScreen');
+  const show=on=>scr.classList.toggle('show',on);
+  async function probe(){
+    if(navigator.onLine===false){show(true);return false}
+    try{await fetch('/api/health',{cache:'no-store'});show(false);return true}
+    catch(e){show(true);return false}
+  }
+  document.getElementById('offlineRetry').onclick=async()=>{if(await probe())location.reload()};
+  addEventListener('offline',()=>show(true));
+  addEventListener('online',()=>{probe().then(ok=>{if(ok)location.reload()})});
+  probe();
+})();
+
+/* "Install app" banner: never on the first visit, shown at most once, and
+   never once installed. Android/desktop Chrome: our own banner in front of the
+   browser's install prompt. iPhone/iPad Safari has no install prompt, so the
+   banner explains Share, then Add to Home Screen. */
+(function initInstallBanner(){
+  const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+  const set=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+  /* a "visit" is a browser session */
+  let visits=+get('servora-visits')||0;
+  try{if(!sessionStorage.getItem('servora-visit')){sessionStorage.setItem('servora-visit','1');visits++;set('servora-visits',visits)}}catch(e){}
+  const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  if(installed||get('servora-install')||visits<2)return;
+
+  const ua=navigator.userAgent;
+  const iOS=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const iOSSafari=iOS&&/Safari\//.test(ua)&&!/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);
+  const banner=document.getElementById('installBanner');
+  let deferred=null,timer=null;
+  const hide=()=>{banner.classList.remove('show');banner.setAttribute('aria-hidden','true')};
+  function show(){
+    if(get('servora-install'))return;
+    /* never over an open form or modal: try again shortly */
+    if(document.querySelector('.modal-bg.open,.lightbox.open')){timer=setTimeout(show,8000);return}
+    if(iOSSafari&&!deferred){
+      document.getElementById('installText').innerHTML='Tap <svg class="ios-share" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Share"><path d="M12 15V3m0 0L8 7m4-4 4 4"/><path d="M8 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2"/></svg> Share, then <b>Add to Home Screen</b>.';
+      document.getElementById('installGo').textContent='Got it';
+      document.getElementById('installLater').style.display='none';   /* .btn's display beats [hidden] */
+    }
+    set('servora-install','shown');   /* shown once, whatever they choose */
+    banner.classList.add('show');banner.setAttribute('aria-hidden','false');
+  }
+  const schedule=()=>{clearTimeout(timer);timer=setTimeout(show,4000)};
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;schedule()});
+  addEventListener('appinstalled',()=>{set('servora-install','installed');hide()});
+  document.getElementById('installGo').onclick=async()=>{
+    if(deferred){
+      deferred.prompt();
+      const choice=await deferred.userChoice.catch(()=>null);
+      set('servora-install',choice&&choice.outcome==='accepted'?'installed':'dismissed');
+      deferred=null;
+    }
+    hide();
+  };
+  document.getElementById('installLater').onclick=document.getElementById('installClose').onclick=()=>{set('servora-install','dismissed');hide()};
+  if(iOSSafari)schedule();
+})();
 </script>
 </body>
 </html>
